@@ -1,0 +1,72 @@
+server:
+  port: 8084
+
+spring:
+  application:
+    name: cash
+  cloud:
+    consul:
+      host: ${SPRING_CLOUD_CONSUL_HOST:localhost}
+      port: ${SPRING_CLOUD_CONSUL_PORT:8500}
+      discovery:
+        service-name: cash
+        health-check-path: /actuator/health
+        health-check-interval: 10s
+      config:
+        enabled: true
+        prefix: config
+        default-context: application
+        profile-separator: ','
+        format: KEY_VALUE
+        fail-fast: false
+  security:
+    oauth2:
+      resourceserver:
+        jwt:
+          jwk-set-uri: ${KEYCLOAK_JWK_SET_URI:http://localhost:9090/realms/bank-realm/protocol/openid-connect/certs}
+      client:
+        registration:
+          keycloak:
+            client-id: cash-client
+            client-secret: cash-secret
+            authorization-grant-type: client_credentials
+            scope: openid
+        provider:
+          keycloak:
+            token-uri: ${KEYCLOAK_TOKEN_URI:http://localhost:9090/realms/bank-realm/protocol/openid-connect/token}
+
+services:
+  accounts:
+    url: ${SERVICES_ACCOUNTS_URL:http://localhost:8083}
+  notifications:
+    url: ${SERVICES_NOTIFICATIONS_URL:http://localhost:8086}
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info
+
+resilience4j:
+  circuitbreaker:
+    instances:
+      accountsClient:
+        sliding-window-size: 10
+        failure-rate-threshold: 50
+        wait-duration-in-open-state: 10s
+        permitted-number-of-calls-in-half-open-state: 5
+        ignore-exceptions:
+          - org.springframework.web.client.HttpClientErrorException
+      notificationClient:
+        sliding-window-size: 10
+        failure-rate-threshold: 50
+        wait-duration-in-open-state: 10s
+        permitted-number-of-calls-in-half-open-state: 5
+        ignore-exceptions:
+          - org.springframework.web.client.HttpClientErrorException
+  timelimiter:
+    instances:
+      accountsClient:
+        timeout-duration: 2s
+      notificationClient:
+        timeout-duration: 2s
