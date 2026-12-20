@@ -1,0 +1,139 @@
+services:
+
+  postgres:
+    image: postgres:16
+    environment:
+      POSTGRES_DB: bankdb
+      POSTGRES_USER: bankuser
+      POSTGRES_PASSWORD: bankpass
+    ports:
+      - "5432:5432"
+    volumes:
+      - ./init-db:/docker-entrypoint-initdb.d
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U bankuser -d bankdb"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  consul:
+    image: hashicorp/consul:1.18
+    ports:
+      - "8500:8500"
+    command: agent -dev -client=0.0.0.0
+
+  keycloak:
+    image: quay.io/keycloak/keycloak:26.0
+    keycloak:
+      environment:
+        KEYCLOAK_ADMIN: admin
+        KEYCLOAK_ADMIN_PASSWORD: admin
+        KC_HOSTNAME: http://localhost:9090
+        KC_HTTP_ENABLED: "true"
+        KC_HOSTNAME_STRICT: "false"
+    command: start-dev --import-realm
+    volumes:
+      - ./keycloak/realm-export.json:/opt/keycloak/data/import/realm-export.json
+    ports:
+      - "9090:8080"
+
+  gateway:
+    build:
+      context: .
+      dockerfile: gateway/Dockerfile
+    ports:
+      - "8080:8080"
+    environment:
+      SPRING_CLOUD_CONSUL_HOST: consul
+      SPRING_CLOUD_CONSUL_PORT: 8500
+    depends_on:
+      - consul
+
+  front:
+    build:
+      context: .
+      dockerfile: front/Dockerfile
+    ports:
+      - "8081:8081"
+    environment:
+      SPRING_CLOUD_CONSUL_HOST: consul
+      SPRING_CLOUD_CONSUL_PORT: 8500
+      GATEWAY_URL: http://gateway:8080
+      KEYCLOAK_AUTHORIZATION_URI: http://localhost:9090/realms/bank-realm/protocol/openid-connect/auth
+      KEYCLOAK_TOKEN_URI: http://keycloak:8080/realms/bank-realm/protocol/openid-connect/token
+      KEYCLOAK_JWK_SET_URI: http://keycloak:8080/realms/bank-realm/protocol/openid-connect/certs
+      KEYCLOAK_USER_INFO_URI: http://keycloak:8080/realms/bank-realm/protocol/openid-connect/userinfo
+    depends_on:
+      - gateway
+      - keycloak
+
+  accounts:
+    build:
+      context: .
+      dockerfile: accounts/Dockerfile
+    ports:
+      - "8083:8083"
+    environment:
+      SPRING_CLOUD_CONSUL_HOST: consul
+      SPRING_CLOUD_CONSUL_PORT: 8500
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/bankdb
+      SERVICES_NOTIFICATIONS_URL: http://notifications:8086
+      KEYCLOAK_JWK_SET_URI: http://keycloak:8080/realms/bank-realm/protocol/openid-connect/certs
+      KEYCLOAK_TOKEN_URI: http://keycloak:8080/realms/bank-realm/protocol/openid-connect/token
+    depends_on:
+      - postgres
+      - consul
+      - keycloak
+      - notifications
+
+  cash:
+    build:
+      context: .
+      dockerfile: cash/Dockerfile
+    ports:
+      - "8084:8084"
+    environment:
+      SPRING_CLOUD_CONSUL_HOST: consul
+      SPRING_CLOUD_CONSUL_PORT: 8500
+      SERVICES_ACCOUNTS_URL: http://accounts:8083
+      SERVICES_NOTIFICATIONS_URL: http://notifications:8086
+      KEYCLOAK_JWK_SET_URI: http://keycloak:8080/realms/bank-realm/protocol/openid-connect/certs
+      KEYCLOAK_TOKEN_URI: http://keycloak:8080/realms/bank-realm/protocol/openid-connect/token
+    depends_on:
+      - consul
+      - keycloak
+      - accounts
+      - notifications
+
+  transfer:
+    build:
+      context: .
+      dockerfile: transfer/Dockerfile
+    ports:
+      - "8085:8085"
+    environment:
+      SPRING_CLOUD_CONSUL_HOST: consul
+      SPRING_CLOUD_CONSUL_PORT: 8500
+      SERVICES_ACCOUNTS_URL: http://accounts:8083
+      SERVICES_NOTIFICATIONS_URL: http://notifications:8086
+      KEYCLOAK_JWK_SET_URI: http://keycloak:8080/realms/bank-realm/protocol/openid-connect/certs
+      KEYCLOAK_TOKEN_URI: http://keycloak:8080/realms/bank-realm/protocol/openid-connect/token
+    depends_on:
+      - consul
+      - keycloak
+      - accounts
+      - notifications
+
+  notifications:
+    build:
+      context: .
+      dockerfile: notifications/Dockerfile
+    ports:
+      - "8086:8086"
+    environment:
+      SPRING_CLOUD_CONSUL_HOST: consul
+      SPRING_CLOUD_CONSUL_PORT: 8500
+      KEYCLOAK_JWK_SET_URI: http://keycloak:8080/realms/bank-realm/protocol/openid-connect/certs
+    depends_on:
+      - consul
+      - keycloak
