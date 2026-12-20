@@ -1,0 +1,53 @@
+{
+  "realm": "bank-realm",
+  "enabled": true,
+  "clients": [
+    {
+      "clientId": "front-client",
+      "secret": "front-secret",
+      "redirectUris": ["http://localhost:8081/*"],
+      "webOrigins": ["http://localhost:8081"],
+      "standardFlowEnabled": true,
+      "directAccessGrantsEnabled": false,
+      "publicClient": false
+    },
+    {
+      "clientId": "accounts-client",
+      "secret": "accounts-secret",
+      "serviceAccountsEnabled": true,
+      "standardFlowEnabled": false,
+      "publicClient": false
+    },
+    {
+      "clientId": "cash-client",
+      "secret": "cash-secret",
+      "serviceAccountsEnabled": true,
+      "standardFlowEnabled": false,
+      "publicClient": false
+    },
+    {
+      "clientId": "transfer-client",
+      "secret": "transfer-secret",
+      "serviceAccountsEnabled": true,
+      "standardFlowEnabled": false,
+      "publicClient": false
+    }
+  ],
+  "users": [
+    {
+      "username": "ivanov",
+      "enabled": true,
+      "credentials": [{"type": "password", "value": "password", "temporary": false}]
+    },
+    {
+      "username": "petrov",
+      "enabled": true,
+      "credentials": [{"type": "password", "value": "password", "temporary": false}]
+    },
+    {
+      "username": "sidorov",
+      "enabled": true,
+      "credentials": [{"type": "password", "value": "password", "temporary": false}]
+    }
+  ]
+}
