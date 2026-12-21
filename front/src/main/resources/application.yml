@@ -20,7 +20,6 @@ spring:
         health-check-interval: 10s
       config:
         enabled: true
-        prefix: config
         default-context: application
         profile-separator: ','
         format: KEY_VALUE
@@ -37,8 +36,6 @@ spring:
             redirect-uri: "{baseUrl}/login/oauth2/code/{registrationId}"
         provider:
           keycloak:
-            # Браузер ходит на Keycloak по 127.0.0.1 — отдельный хост от фронта (localhost),
-            # чтобы cookie сессий не конфликтовали
             authorization-uri: ${KEYCLOAK_AUTHORIZATION_URI:http://localhost:9090/realms/bank-realm/protocol/openid-connect/auth}
             token-uri: ${KEYCLOAK_TOKEN_URI:http://localhost:9090/realms/bank-realm/protocol/openid-connect/token}
             jwk-set-uri: ${KEYCLOAK_JWK_SET_URI:http://localhost:9090/realms/bank-realm/protocol/openid-connect/certs}

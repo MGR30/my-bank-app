@@ -18,7 +18,6 @@ spring:
         health-check-interval: 10s
       config:
         enabled: true
-        prefix: config
         default-context: application
         profile-separator: ','
         format: KEY_VALUE
