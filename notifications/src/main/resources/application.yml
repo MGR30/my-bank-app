@@ -4,6 +4,8 @@ server:
 spring:
   application:
     name: notifications
+  config:
+    import: "optional:consul:"
   cloud:
     consul:
       host: ${SPRING_CLOUD_CONSUL_HOST:localhost}

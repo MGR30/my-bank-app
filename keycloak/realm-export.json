@@ -1,36 +1,113 @@
 {
   "realm": "bank-realm",
   "enabled": true,
+  "clientScopes": [
+    {
+      "name": "openid",
+      "protocol": "openid-connect",
+      "attributes": {
+        "include.in.token.scope": "true",
+        "display.on.consent.screen": "false"
+      },
+      "protocolMappers": []
+    },
+    {
+      "name": "profile",
+      "protocol": "openid-connect",
+      "attributes": {
+        "include.in.token.scope": "true",
+        "display.on.consent.screen": "false"
+      },
+      "protocolMappers": []
+    },
+    {
+      "name": "email",
+      "protocol": "openid-connect",
+      "attributes": {
+        "include.in.token.scope": "true",
+        "display.on.consent.screen": "false"
+      },
+      "protocolMappers": []
+    },
+    {
+      "name": "accounts",
+      "protocol": "openid-connect",
+      "attributes": {
+        "include.in.token.scope": "true",
+        "display.on.consent.screen": "false"
+      },
+      "protocolMappers": []
+    },
+    {
+      "name": "cash",
+      "protocol": "openid-connect",
+      "attributes": {
+        "include.in.token.scope": "true",
+        "display.on.consent.screen": "false"
+      },
+      "protocolMappers": []
+    },
+    {
+      "name": "transfer",
+      "protocol": "openid-connect",
+      "attributes": {
+        "include.in.token.scope": "true",
+        "display.on.consent.screen": "false"
+      },
+      "protocolMappers": []
+    },
+    {
+      "name": "notifications",
+      "protocol": "openid-connect",
+      "attributes": {
+        "include.in.token.scope": "true",
+        "display.on.consent.screen": "false"
+      },
+      "protocolMappers": []
+    }
+  ],
   "clients": [
     {
       "clientId": "front-client",
       "secret": "front-secret",
-      "redirectUris": ["http://localhost:8081/*"],
-      "webOrigins": ["http://localhost:8081"],
+      "redirectUris": [
+        "http://localhost:8081/*"
+      ],
+      "webOrigins": [
+        "http://localhost:8081"
+      ],
       "standardFlowEnabled": true,
       "directAccessGrantsEnabled": false,
-      "publicClient": false
+      "publicClient": false,
+      "defaultClientScopes": ["openid", "profile", "email", "accounts", "cash", "transfer"],
+      "optionalClientScopes": []
     },
     {
       "clientId": "accounts-client",
       "secret": "accounts-secret",
       "serviceAccountsEnabled": true,
       "standardFlowEnabled": false,
-      "publicClient": false
+      "publicClient": false,
+      "defaultClientScopes": ["openid", "notifications"],
+      "optionalClientScopes": []
     },
     {
       "clientId": "cash-client",
       "secret": "cash-secret",
       "serviceAccountsEnabled": true,
       "standardFlowEnabled": false,
-      "publicClient": false
+      "publicClient": false,
+      "defaultClientScopes": ["openid", "accounts", "notifications"],
+      "optionalClientScopes": []
     },
     {
       "clientId": "transfer-client",
       "secret": "transfer-secret",
       "serviceAccountsEnabled": true,
       "standardFlowEnabled": false,
-      "publicClient": false
+      "publicClient": false,
+      "defaultClientScopes": ["openid", "accounts", "notifications"],
+      "optionalClientScopes": []
     }
   ],
   "users": [

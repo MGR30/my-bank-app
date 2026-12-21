@@ -4,6 +4,8 @@ server:
 spring:
   application:
     name: gateway
+  config:
+    import: "optional:consul:"
   cloud:
     consul:
       host: ${SPRING_CLOUD_CONSUL_HOST:localhost}
@@ -20,19 +22,26 @@ spring:
         format: KEY_VALUE
         fail-fast: false
     gateway:
-      routes:
-        - id: accounts
-          uri: lb://accounts
-          predicates:
-            - Path=/api/accounts/**
-        - id: cash
-          uri: lb://cash
-          predicates:
-            - Path=/api/cash/**
-        - id: transfer
-          uri: lb://transfer
-          predicates:
-            - Path=/api/transfer/**
+      server:
+        webflux:
+          routes:
+            - id: accounts
+              uri: lb://accounts
+              predicates:
+                - Path=/api/accounts/**
+            - id: cash
+              uri: lb://cash
+              predicates:
+                - Path=/api/cash/**
+            - id: transfer
+              uri: lb://transfer
+              predicates:
+                - Path=/api/transfer/**
+  security:
+    oauth2:
+      resourceserver:
+        jwt:
+          jwk-set-uri: ${KEYCLOAK_JWK_SET_URI:http://localhost:9090/realms/bank-realm/protocol/openid-connect/certs}
 
 management:
   endpoints:

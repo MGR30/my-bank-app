@@ -1,9 +1,13 @@
 server:
   port: 8083
+  error:
+    include-message: always
 
 spring:
   application:
     name: accounts
+  config:
+    import: "optional:consul:"
   datasource:
     url: ${SPRING_DATASOURCE_URL:jdbc:postgresql://localhost:5432/bankdb}
     username: ${SPRING_DATASOURCE_USERNAME:bankuser}
@@ -41,7 +45,7 @@ spring:
             client-id: accounts-client
             client-secret: accounts-secret
             authorization-grant-type: client_credentials
-            scope: openid
+            scope: openid,notifications
         provider:
           keycloak:
             token-uri: ${KEYCLOAK_TOKEN_URI:http://localhost:9090/realms/bank-realm/protocol/openid-connect/token}
@@ -50,17 +54,12 @@ services:
   notifications:
     url: ${SERVICES_NOTIFICATIONS_URL:http://localhost:8086}
 
-management:
-  endpoints:
-    web:
-      exposure:
-        include: health,info
-
 resilience4j:
   circuitbreaker:
     instances:
       notificationClient:
         sliding-window-size: 10
+        minimum-number-of-calls: 5
         failure-rate-threshold: 50
         wait-duration-in-open-state: 10s
         permitted-number-of-calls-in-half-open-state: 5
@@ -70,3 +69,15 @@ resilience4j:
     instances:
       notificationClient:
         timeout-duration: 2s
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,circuitbreakers
+  endpoint:
+    health:
+      show-details: always
+  health:
+    circuitbreakers:
+      enabled: true

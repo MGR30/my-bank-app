@@ -36,7 +36,11 @@ class TransferControllerTest {
     @Test
     void postTransferDelegatesToService() throws Exception {
         mockMvc.perform(post("/api/transfer")
-                        .with(jwt().jwt(j -> j.claim("preferred_username", "ivanov")))
+                        .with(jwt()
+                                .jwt(j -> j
+                                        .claim("preferred_username", "ivanov")
+                                        .claim("scope", "transfer"))
+                                .authorities(new org.springframework.security.core.authority.SimpleGrantedAuthority("SCOPE_transfer")))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"login\":\"petrov\",\"value\":100}"))
                 .andExpect(status().isOk());
@@ -50,7 +54,11 @@ class TransferControllerTest {
                 .when(transferService).transfer("ivanov", "petrov", 100);
 
         mockMvc.perform(post("/api/transfer")
-                        .with(jwt().jwt(j -> j.claim("preferred_username", "ivanov")))
+                        .with(jwt()
+                                .jwt(j -> j
+                                        .claim("preferred_username", "ivanov")
+                                        .claim("scope", "transfer"))
+                                .authorities(new org.springframework.security.core.authority.SimpleGrantedAuthority("SCOPE_transfer")))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"login\":\"petrov\",\"value\":100}"))
                 .andExpect(status().isBadRequest());

@@ -24,7 +24,6 @@ public class AccountClient {
     }
 
     private void changeSumFallback(String login, int delta, Throwable ex) {
-        // 4xx (например, «недостаточно средств») не считаем сбоем сервиса — пробрасываем как есть
         if (ex instanceof HttpClientErrorException httpEx) {
             throw httpEx;
         }

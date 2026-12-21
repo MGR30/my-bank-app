@@ -1,5 +1,6 @@
 package ru.yandex.practicum.mybankfront.config;
 
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.security.oauth2.client.OAuth2AuthorizedClientManager;
@@ -13,14 +14,14 @@ import org.springframework.web.client.RestClient;
 public class RestClientConfig {
 
     @Bean
-    public RestClient restClient(OAuth2AuthorizedClientManager authorizedClientManager) {
+    public RestClient restClient(OAuth2AuthorizedClientManager authorizedClientManager,
+                                 @Value("${gateway.url}") String gatewayUrl) {
         OAuth2ClientHttpRequestInterceptor interceptor =
                 new OAuth2ClientHttpRequestInterceptor(authorizedClientManager);
-
         interceptor.setClientRegistrationIdResolver(request -> "keycloak");
 
         return RestClient.builder()
-                .baseUrl("http://localhost:8080/api")
+                .baseUrl(gatewayUrl + "/api")
                 .requestInterceptor(interceptor)
                 .build();
     }

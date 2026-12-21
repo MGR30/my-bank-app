@@ -17,6 +17,7 @@ public class SecurityConfig {
                 .sessionManagement(s -> s.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .authorizeHttpRequests(auth -> auth
                         .requestMatchers("/actuator/health", "/actuator/info").permitAll()
+                        .requestMatchers("/api/accounts/**").hasAuthority("SCOPE_accounts")
                         .anyRequest().authenticated()
                 )
                 .oauth2ResourceServer(o -> o.jwt(Customizer.withDefaults()));

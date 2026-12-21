@@ -24,13 +24,12 @@ services:
 
   keycloak:
     image: quay.io/keycloak/keycloak:26.0
-    keycloak:
-      environment:
-        KEYCLOAK_ADMIN: admin
-        KEYCLOAK_ADMIN_PASSWORD: admin
-        KC_HOSTNAME: http://localhost:9090
-        KC_HTTP_ENABLED: "true"
-        KC_HOSTNAME_STRICT: "false"
+    environment:
+      KEYCLOAK_ADMIN: admin
+      KEYCLOAK_ADMIN_PASSWORD: admin
+      KC_HOSTNAME: http://localhost:9090
+      KC_HTTP_ENABLED: "true"
+      KC_HOSTNAME_STRICT: "false"
     command: start-dev --import-realm
     volumes:
       - ./keycloak/realm-export.json:/opt/keycloak/data/import/realm-export.json
@@ -46,8 +45,10 @@ services:
     environment:
       SPRING_CLOUD_CONSUL_HOST: consul
       SPRING_CLOUD_CONSUL_PORT: 8500
+      KEYCLOAK_JWK_SET_URI: http://keycloak:8080/realms/bank-realm/protocol/openid-connect/certs
     depends_on:
       - consul
+      - keycloak
 
   front:
     build:

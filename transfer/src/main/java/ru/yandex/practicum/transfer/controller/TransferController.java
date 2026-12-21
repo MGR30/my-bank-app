@@ -5,6 +5,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.web.client.HttpClientErrorException;
 import ru.yandex.practicum.transfer.controller.dto.TransferRequest;
 import ru.yandex.practicum.transfer.service.TransferService;
 
@@ -32,7 +33,18 @@ public class TransferController {
         } catch (IllegalArgumentException e) {
             return ResponseEntity.status(HttpStatus.BAD_REQUEST)
                     .body(Map.of("error", e.getMessage()));
+        } catch (HttpClientErrorException e) {
+            return ResponseEntity.status(e.getStatusCode())
+                    .body(Map.of("error", extractMessage(e)));
+        } catch (IllegalStateException e) {
+            return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE)
+                    .body(Map.of("error", e.getMessage()));
         }
+    }
+
+    private String extractMessage(HttpClientErrorException ex) {
+        String body = ex.getResponseBodyAsString();
+        return (body != null && !body.isBlank()) ? body : ex.getStatusText();
     }
 
     private String currentLogin() {
