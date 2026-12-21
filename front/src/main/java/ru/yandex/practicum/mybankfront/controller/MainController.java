@@ -1,5 +1,7 @@
 package ru.yandex.practicum.mybankfront.controller;
 
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.core.ParameterizedTypeReference;
 import org.springframework.http.HttpHeaders;
@@ -11,6 +13,7 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.client.RestClient;
+import org.springframework.web.client.RestClientResponseException;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 import ru.yandex.practicum.mybankfront.controller.dto.AccountDto;
 import ru.yandex.practicum.mybankfront.controller.dto.AccountUpdateRequest;
@@ -25,9 +28,11 @@ import java.util.List;
 public class MainController {
 
     private final RestClient gateway;
+    private final ObjectMapper objectMapper;
 
-    public MainController(@Value("${gateway.url}") String gatewayUrl) {
+    public MainController(@Value("${gateway.url}") String gatewayUrl, ObjectMapper objectMapper) {
         this.gateway = RestClient.builder().baseUrl(gatewayUrl).build();
+        this.objectMapper = objectMapper;
     }
 
     @GetMapping("/")
@@ -54,7 +59,7 @@ public class MainController {
             }
             model.addAttribute("accounts", others != null ? others : List.of());
         } catch (Exception e) {
-            model.addAttribute("errors", List.of("Ошибка загрузки данных: " + e.getMessage()));
+            model.addAttribute("errors", List.of("Ошибка загрузки данных: " + extractErrorMessage(e)));
         }
         return "main";
     }
@@ -81,7 +86,7 @@ public class MainController {
                     .toBodilessEntity();
             ra.addFlashAttribute("info", "Данные сохранены");
         } catch (Exception e) {
-            ra.addFlashAttribute("errors", List.of(e.getMessage()));
+            ra.addFlashAttribute("errors", List.of(extractErrorMessage(e)));
         }
         return "redirect:/";
     }
@@ -102,7 +107,7 @@ public class MainController {
             ra.addFlashAttribute("info",
                     "GET".equals(action) ? "Снято " + value + " руб." : "Положено " + value + " руб.");
         } catch (Exception e) {
-            ra.addFlashAttribute("errors", List.of("Операция не выполнена: " + e.getMessage()));
+            ra.addFlashAttribute("errors", List.of("Операция не выполнена: " + extractErrorMessage(e)));
         }
         return "redirect:/";
     }
@@ -122,8 +127,46 @@ public class MainController {
                     .toBodilessEntity();
             ra.addFlashAttribute("info", "Перевод " + value + " руб. пользователю " + login);
         } catch (Exception e) {
-            ra.addFlashAttribute("errors", List.of("Перевод не выполнен: " + e.getMessage()));
+            ra.addFlashAttribute("errors", List.of("Перевод не выполнен: " + extractErrorMessage(e)));
         }
         return "redirect:/";
+    }
+
+    private String extractErrorMessage(Exception e) {
+        if (e instanceof RestClientResponseException responseEx) {
+            String body = responseEx.getResponseBodyAsString();
+            String message = extractMessageFromJson(body);
+            if (message != null) {
+                return message;
+            }
+            if (responseEx.getStatusText() != null && !responseEx.getStatusText().isBlank()) {
+                return responseEx.getStatusText();
+            }
+        }
+        return e.getMessage();
+    }
+
+    private String extractMessageFromJson(String body) {
+        if (body == null || body.isBlank()) {
+            return null;
+        }
+        try {
+            JsonNode node = objectMapper.readTree(body);
+            for (String field : new String[]{"message", "error"}) {
+                JsonNode value = node.get(field);
+                if (value != null && value.isTextual() && !value.asText().isBlank()) {
+                    String text = value.asText();
+                    // на случай, если сообщение само является JSON-строкой
+                    if (text.startsWith("{") && text.endsWith("}")) {
+                        String nested = extractMessageFromJson(text);
+                        return nested != null ? nested : text;
+                    }
+                    return text;
+                }
+            }
+        } catch (Exception ignored) {
+            // не JSON — вернём null, чтобы использовать статус
+        }
+        return null;
     }
 }

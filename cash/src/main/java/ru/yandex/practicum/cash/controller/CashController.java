@@ -1,5 +1,7 @@
 package ru.yandex.practicum.cash.controller;
 
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.oauth2.jwt.Jwt;
@@ -14,9 +16,11 @@ import ru.yandex.practicum.cash.service.CashService;
 public class CashController {
 
     private final CashService service;
+    private final ObjectMapper objectMapper;
 
-    public CashController(CashService service) {
+    public CashController(CashService service, ObjectMapper objectMapper) {
         this.service = service;
+        this.objectMapper = objectMapper;
     }
 
     @PostMapping
@@ -33,7 +37,21 @@ public class CashController {
 
     private String extractMessage(HttpClientErrorException ex) {
         String body = ex.getResponseBodyAsString();
-        return !body.isBlank() ? body : ex.getStatusText();
+        if (body == null || body.isBlank()) {
+            return ex.getStatusText();
+        }
+        try {
+            JsonNode node = objectMapper.readTree(body);
+            for (String field : new String[]{"message", "error"}) {
+                JsonNode value = node.get(field);
+                if (value != null && value.isTextual() && !value.asText().isBlank()) {
+                    return value.asText();
+                }
+            }
+        } catch (Exception ignored) {
+            // тело не JSON — вернём как есть
+        }
+        return body;
     }
 
     private String currentLogin() {

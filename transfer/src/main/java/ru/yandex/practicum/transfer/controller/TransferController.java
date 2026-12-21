@@ -1,5 +1,7 @@
 package ru.yandex.practicum.transfer.controller;
 
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.context.SecurityContextHolder;
@@ -16,9 +18,11 @@ import java.util.Map;
 public class TransferController {
 
     private final TransferService service;
+    private final ObjectMapper objectMapper;
 
-    public TransferController(TransferService service) {
+    public TransferController(TransferService service, ObjectMapper objectMapper) {
         this.service = service;
+        this.objectMapper = objectMapper;
     }
 
     @PostMapping
@@ -44,7 +48,21 @@ public class TransferController {
 
     private String extractMessage(HttpClientErrorException ex) {
         String body = ex.getResponseBodyAsString();
-        return (body != null && !body.isBlank()) ? body : ex.getStatusText();
+        if (body == null || body.isBlank()) {
+            return ex.getStatusText();
+        }
+        try {
+            JsonNode node = objectMapper.readTree(body);
+            for (String field : new String[]{"message", "error"}) {
+                JsonNode value = node.get(field);
+                if (value != null && value.isTextual() && !value.asText().isBlank()) {
+                    return value.asText();
+                }
+            }
+        } catch (Exception ignored) {
+            // тело не JSON — вернём как есть
+        }
+        return body;
     }
 
     private String currentLogin() {
