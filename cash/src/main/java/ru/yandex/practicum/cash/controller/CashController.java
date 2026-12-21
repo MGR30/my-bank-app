@@ -30,6 +30,8 @@ public class CashController {
             service.process(login, request.value(), request.action());
         } catch (HttpClientErrorException ex) {
             throw new ResponseStatusException(ex.getStatusCode(), extractMessage(ex));
+        } catch (IllegalArgumentException ex) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, ex.getMessage());
         } catch (IllegalStateException ex) {
             throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, ex.getMessage());
         }

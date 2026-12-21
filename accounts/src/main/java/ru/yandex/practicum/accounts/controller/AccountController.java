@@ -1,8 +1,10 @@
 package ru.yandex.practicum.accounts.controller;
 
 import org.springframework.http.HttpStatus;
+import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.oauth2.jwt.Jwt;
+import org.springframework.util.StringUtils;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.server.ResponseStatusException;
 import ru.yandex.practicum.accounts.controller.dto.AccountDto;
@@ -32,13 +34,23 @@ public class AccountController {
 
     @GetMapping("/{login}/sum")
     public Map<String, Integer> getSum(@PathVariable String login) {
+        Jwt jwt = currentJwt();
+        String userLogin = jwt.getClaimAsString("preferred_username");
+        if (StringUtils.hasText(userLogin) && !userLogin.equals(login)) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN,
+                    "Доступ к сумме чужого счёта запрещён");
+        }
         return Map.of("sum", service.getByLogin(login).getSum());
     }
 
     @PostMapping("/me")
     public void updateMe(@RequestBody AccountUpdateRequest request) {
         String login = currentLogin();
-        service.updateAccount(login, request.name(), request.birthdate());
+        try {
+            service.updateAccount(login, request.name(), request.birthdate());
+        } catch (IllegalArgumentException e) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, e.getMessage());
+        }
     }
 
     @GetMapping("/others")
@@ -51,6 +63,11 @@ public class AccountController {
 
     @PostMapping("/{login}/sum")
     public void changeSum(@PathVariable String login, @RequestParam int delta) {
+        Jwt jwt = currentJwt();
+        if (StringUtils.hasText(jwt.getClaimAsString("preferred_username"))) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN,
+                    "Изменение суммы доступно только внутренним сервисам");
+        }
         try {
             service.changeSum(login, delta);
         } catch (IllegalArgumentException e) {
@@ -58,8 +75,15 @@ public class AccountController {
         }
     }
 
+    private Jwt currentJwt() {
+        Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
+        if (authentication == null || !(authentication.getPrincipal() instanceof Jwt jwt)) {
+            throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Требуется JWT-аутентификация");
+        }
+        return jwt;
+    }
+
     private String currentLogin() {
-        Jwt jwt = (Jwt) SecurityContextHolder.getContext().getAuthentication().getPrincipal();
-        return jwt.getClaimAsString("preferred_username");
+        return currentJwt().getClaimAsString("preferred_username");
     }
 }

@@ -9,6 +9,7 @@ import ru.yandex.practicum.accounts.model.Account;
 import ru.yandex.practicum.accounts.repository.AccountRepository;
 
 import java.time.LocalDate;
+import java.time.Period;
 import java.util.List;
 
 @Service
@@ -35,8 +36,14 @@ public class AccountService {
 
     @Transactional
     public Account updateAccount(String login, String name, LocalDate birthdate) {
+        if (name == null || name.isBlank()) {
+            throw new IllegalArgumentException("Фамилия и имя обязательны");
+        }
+        if (birthdate == null || Period.between(birthdate, LocalDate.now()).getYears() < 18) {
+            throw new IllegalArgumentException("Возраст должен быть старше 18 лет");
+        }
         Account account = getByLogin(login);
-        account.setName(name);
+        account.setName(name.trim());
         account.setBirthdate(birthdate);
         repository.save(account);
         try {

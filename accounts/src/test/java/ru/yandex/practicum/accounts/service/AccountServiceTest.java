@@ -123,6 +123,23 @@ class AccountServiceTest {
     }
 
     @Test
+    void updateAccountRejectsBlankName() {
+        assertThatThrownBy(() -> service.updateAccount("ivanov", "   ", LocalDate.of(1985, 5, 5)))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("Фамилия и имя обязательны");
+        verify(repository, never()).save(any());
+    }
+
+    @Test
+    void updateAccountRejectsUnderage() {
+        assertThatThrownBy(() -> service.updateAccount("ivanov", "Иванов Иван",
+                LocalDate.now().minusYears(10)))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("старше 18");
+        verify(repository, never()).save(any());
+    }
+
+    @Test
     void getOtherAccountsExcludesCurrent() {
         Account other = new Account();
         other.setLogin("petrov");

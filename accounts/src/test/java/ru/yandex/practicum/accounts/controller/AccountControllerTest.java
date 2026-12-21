@@ -19,8 +19,12 @@ import ru.yandex.practicum.accounts.service.AccountService;
 
 import java.time.LocalDate;
 
+import static org.mockito.ArgumentMatchers.anyInt;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -81,5 +85,50 @@ class AccountControllerTest {
                 .andExpect(jsonPath("$.login").value("ivanov"))
                 .andExpect(jsonPath("$.name").value("Иванов Иван"))
                 .andExpect(jsonPath("$.sum").value(1000));
+    }
+
+    @Test
+    void getOwnSumReturnsSumForUserToken() throws Exception {
+        Account account = new Account();
+        account.setLogin("ivanov");
+        account.setSum(1000);
+        when(accountService.getByLogin("ivanov")).thenReturn(account);
+
+        mockMvc.perform(get("/api/accounts/ivanov/sum"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.sum").value(1000));
+    }
+
+    @Test
+    void getOtherSumForbiddenForUserToken() throws Exception {
+        mockMvc.perform(get("/api/accounts/petrov/sum"))
+                .andExpect(status().isForbidden());
+
+        verify(accountService, never()).getByLogin("petrov");
+    }
+
+    @Test
+    void changeSumForbiddenForUserToken() throws Exception {
+        mockMvc.perform(post("/api/accounts/ivanov/sum").param("delta", "100"))
+                .andExpect(status().isForbidden());
+
+        verify(accountService, never()).changeSum(org.mockito.ArgumentMatchers.anyString(), anyInt());
+    }
+
+    @Test
+    void changeSumAllowedForServiceToken() throws Exception {
+        Jwt serviceJwt = Jwt.withTokenValue("service-token")
+                .header("alg", "none")
+                .claim("client_id", "cash-client")
+                .claim("azp", "cash-client")
+                .claim("scope", "accounts")
+                .build();
+        SecurityContextHolder.getContext()
+                .setAuthentication(new JwtAuthenticationToken(serviceJwt));
+
+        mockMvc.perform(post("/api/accounts/ivanov/sum").param("delta", "100"))
+                .andExpect(status().isOk());
+
+        verify(accountService).changeSum("ivanov", 100);
     }
 }

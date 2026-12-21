@@ -20,12 +20,17 @@ public class CashService {
     }
 
     public void process(String login, int value, String action) {
+        if (value <= 0) {
+            throw new IllegalArgumentException("Сумма операции должна быть положительной");
+        }
         if ("GET".equals(action)) {
             accountClient.changeSum(login, -value);
             sendNotificationSafely("Cash withdrawn: " + value);
-        } else {
+        } else if ("PUT".equals(action)) {
             accountClient.changeSum(login, value);
             sendNotificationSafely("Cash deposited: " + value);
+        } else {
+            throw new IllegalArgumentException("Недопустимая операция: " + action);
         }
     }
 

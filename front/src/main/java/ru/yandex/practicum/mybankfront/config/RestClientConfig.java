@@ -7,22 +7,15 @@ import org.springframework.security.oauth2.client.OAuth2AuthorizedClientManager;
 import org.springframework.security.oauth2.client.registration.ClientRegistrationRepository;
 import org.springframework.security.oauth2.client.web.OAuth2AuthorizedClientRepository;
 import org.springframework.security.oauth2.client.web.DefaultOAuth2AuthorizedClientManager;
-import org.springframework.security.oauth2.client.web.client.OAuth2ClientHttpRequestInterceptor;
 import org.springframework.web.client.RestClient;
 
 @Configuration
 public class RestClientConfig {
 
     @Bean
-    public RestClient restClient(OAuth2AuthorizedClientManager authorizedClientManager,
-                                 @Value("${gateway.url}") String gatewayUrl) {
-        OAuth2ClientHttpRequestInterceptor interceptor =
-                new OAuth2ClientHttpRequestInterceptor(authorizedClientManager);
-        interceptor.setClientRegistrationIdResolver(request -> "keycloak");
-
+    public RestClient restClient(@Value("${gateway.url}") String gatewayUrl) {
         return RestClient.builder()
-                .baseUrl(gatewayUrl + "/api")
-                .requestInterceptor(interceptor)
+                .baseUrl(gatewayUrl)
                 .build();
     }
 

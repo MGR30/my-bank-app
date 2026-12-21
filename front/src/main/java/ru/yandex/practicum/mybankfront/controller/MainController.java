@@ -2,7 +2,6 @@ package ru.yandex.practicum.mybankfront.controller;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.core.ParameterizedTypeReference;
 import org.springframework.http.HttpHeaders;
 import org.springframework.security.oauth2.client.OAuth2AuthorizedClient;
@@ -30,8 +29,8 @@ public class MainController {
     private final RestClient gateway;
     private final ObjectMapper objectMapper;
 
-    public MainController(@Value("${gateway.url}") String gatewayUrl, ObjectMapper objectMapper) {
-        this.gateway = RestClient.builder().baseUrl(gatewayUrl).build();
+    public MainController(RestClient gateway, ObjectMapper objectMapper) {
+        this.gateway = gateway;
         this.objectMapper = objectMapper;
     }
 
@@ -74,7 +73,12 @@ public class MainController {
             if (name == null || name.isBlank()) {
                 throw new IllegalArgumentException("Фамилия и имя обязательны");
             }
-            LocalDate birth = LocalDate.parse(birthdate);
+            LocalDate birth;
+            try {
+                birth = LocalDate.parse(birthdate);
+            } catch (Exception ex) {
+                throw new IllegalArgumentException("Некорректная дата рождения");
+            }
             if (Period.between(birth, LocalDate.now()).getYears() < 18) {
                 throw new IllegalArgumentException("Возраст должен быть старше 18 лет");
             }
