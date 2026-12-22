@@ -36,10 +36,10 @@ public class OAuth2ClientConfig {
     @Bean
     public RestClient accountsRestClient(
             OAuth2AuthorizedClientManager manager,
-            @Value("${services.accounts.url}") String baseUrl) {
+            @Value("${services.gateway.url}") String gatewayUrl) {
         return RestClient.builder()
-                .baseUrl(baseUrl)
-                .requestFactory(new SimpleClientHttpRequestFactory()) // HTTP/1.1
+                .baseUrl(gatewayUrl)
+                .requestFactory(new SimpleClientHttpRequestFactory())
                 .requestInterceptor(new OAuth2ClientHttpRequestInterceptor(manager, "keycloak"))
                 .build();
     }
@@ -47,10 +47,10 @@ public class OAuth2ClientConfig {
     @Bean
     public RestClient notificationsRestClient(
             OAuth2AuthorizedClientManager manager,
-            @Value("${services.notifications.url}") String baseUrl) {
+            @Value("${services.gateway.url}") String gatewayUrl) {
         return RestClient.builder()
-                .baseUrl(baseUrl)
-                .requestFactory(new SimpleClientHttpRequestFactory()) // HTTP/1.1
+                .baseUrl(gatewayUrl)
+                .requestFactory(new SimpleClientHttpRequestFactory())
                 .requestInterceptor(new OAuth2ClientHttpRequestInterceptor(manager, "keycloak"))
                 .build();
     }

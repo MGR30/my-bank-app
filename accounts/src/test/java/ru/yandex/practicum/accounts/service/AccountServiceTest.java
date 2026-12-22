@@ -7,6 +7,7 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import ru.yandex.practicum.accounts.client.NotificationClient;
 import ru.yandex.practicum.accounts.model.Account;
+import ru.yandex.practicum.accounts.model.TransferOperation;
 import ru.yandex.practicum.accounts.repository.AccountRepository;
 
 import java.time.LocalDate;
@@ -17,6 +18,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatCode;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.never;
@@ -38,7 +40,6 @@ class AccountServiceTest {
 
     @BeforeEach
     void setUp() {
-        // Явно передаём моки в конструктор — не полагаемся на @InjectMocks
         service = new AccountService(repository, notificationClient);
 
         account = new Account();
@@ -68,33 +69,82 @@ class AccountServiceTest {
 
     @Test
     void changeSumDeposits() {
-        when(repository.findById("ivanov")).thenReturn(Optional.of(account));
+        when(repository.changeSumIfEnough("ivanov", 500)).thenReturn(1);
 
         service.changeSum("ivanov", 500);
 
-        assertThat(account.getSum()).isEqualTo(1500);
-        verify(repository).save(account);
+        verify(repository).changeSumIfEnough("ivanov", 500);
     }
 
     @Test
     void changeSumWithdraws() {
-        when(repository.findById("ivanov")).thenReturn(Optional.of(account));
+        when(repository.changeSumIfEnough("ivanov", -300)).thenReturn(1);
 
         service.changeSum("ivanov", -300);
 
-        assertThat(account.getSum()).isEqualTo(700);
-        verify(repository).save(account);
+        verify(repository).changeSumIfEnough("ivanov", -300);
     }
 
     @Test
     void changeSumRejectsNegativeBalance() {
-        when(repository.findById("ivanov")).thenReturn(Optional.of(account));
+        when(repository.changeSumIfEnough("ivanov", -2000)).thenReturn(0);
+        when(repository.existsById("ivanov")).thenReturn(true);
 
         assertThatThrownBy(() -> service.changeSum("ivanov", -2000))
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessageContaining("Недостаточно");
+    }
 
-        verify(repository, never()).save(any());
+    @Test
+    void changeSumRejectsUnknownAccount() {
+        when(repository.changeSumIfEnough("unknown", 100)).thenReturn(0);
+        when(repository.existsById("unknown")).thenReturn(false);
+
+        assertThatThrownBy(() -> service.changeSum("unknown", 100))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("not found");
+    }
+
+    @Test
+    void transferRepeatsIdempotentlyForSameRequestId() {
+        when(repository.insertTransferIfAbsent("req-1", "ivanov", "petrov", 300)).thenReturn(0);
+        TransferOperation existing = new TransferOperation();
+        existing.setRequestId("req-1");
+        existing.setFromLogin("ivanov");
+        existing.setToLogin("petrov");
+        existing.setAmount(300);
+        when(repository.findTransfer("req-1")).thenReturn(Optional.of(existing));
+
+        service.transfer("req-1", "ivanov", "petrov", 300);
+
+        verify(repository, never()).changeSumIfEnough(anyString(), anyInt());
+    }
+
+    @Test
+    void transferRejectsReusedRequestIdWithDifferentPayload() {
+        when(repository.insertTransferIfAbsent("req-1", "ivanov", "petrov", 500)).thenReturn(0);
+        TransferOperation existing = new TransferOperation();
+        existing.setRequestId("req-1");
+        existing.setFromLogin("ivanov");
+        existing.setToLogin("petrov");
+        existing.setAmount(300);
+        when(repository.findTransfer("req-1")).thenReturn(Optional.of(existing));
+
+        assertThatThrownBy(() -> service.transfer("req-1", "ivanov", "petrov", 500))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("уже использован");
+
+        verify(repository, never()).changeSumIfEnough(anyString(), anyInt());
+    }
+
+    @Test
+    void transferRejectsSelfAndNonPositiveAmount() {
+        assertThatThrownBy(() -> service.transfer("req-1", "ivanov", "ivanov", 100))
+                .isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> service.transfer("req-1", "ivanov", "petrov", 0))
+                .isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> service.transfer(" ", "ivanov", "petrov", 100))
+                .isInstanceOf(IllegalArgumentException.class);
     }
 
     @Test

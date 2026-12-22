@@ -51,7 +51,6 @@ public class CashController {
                 }
             }
         } catch (Exception ignored) {
-            // тело не JSON — вернём как есть
         }
         return body;
     }

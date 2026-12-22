@@ -4,8 +4,10 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.util.StringUtils;
 import ru.yandex.practicum.accounts.client.NotificationClient;
 import ru.yandex.practicum.accounts.model.Account;
+import ru.yandex.practicum.accounts.model.TransferOperation;
 import ru.yandex.practicum.accounts.repository.AccountRepository;
 
 import java.time.LocalDate;
@@ -57,11 +59,53 @@ public class AccountService {
 
     @Transactional
     public void changeSum(String login, int delta) {
-        Account account = getByLogin(login);
-        if (account.getSum() + delta < 0) {
+        int updated = repository.changeSumIfEnough(login, delta);
+        if (updated == 0) {
+            if (!repository.existsById(login)) {
+                throw new IllegalArgumentException("Account not found: " + login);
+            }
             throw new IllegalArgumentException("Недостаточно средств на счету");
         }
-        account.setSum(account.getSum() + delta);
-        repository.save(account);
+    }
+
+    @Transactional
+    public void transfer(String requestId, String fromLogin, String toLogin, int value) {
+        if (!StringUtils.hasText(requestId)) {
+            throw new IllegalArgumentException("Идентификатор перевода обязателен");
+        }
+        if (value <= 0) {
+            throw new IllegalArgumentException("Сумма перевода должна быть положительной");
+        }
+        if (!StringUtils.hasText(fromLogin) || !StringUtils.hasText(toLogin)) {
+            throw new IllegalArgumentException("Укажите счёт отправителя и получателя");
+        }
+        if (fromLogin.equals(toLogin)) {
+            throw new IllegalArgumentException("Нельзя перевести самому себе");
+        }
+
+        int inserted = repository.insertTransferIfAbsent(requestId, fromLogin, toLogin, value);
+        if (inserted == 0) {
+            TransferOperation existing = repository.findTransfer(requestId)
+                    .orElseThrow(() -> new IllegalStateException(
+                            "Не удалось определить статус перевода " + requestId));
+            if (!existing.matches(fromLogin, toLogin, value)) {
+                throw new IllegalArgumentException(
+                        "Идентификатор перевода уже использован с другими параметрами");
+            }
+            return;
+        }
+
+        int debited = repository.changeSumIfEnough(fromLogin, -value);
+        if (debited == 0) {
+            if (!repository.existsById(fromLogin)) {
+                throw new IllegalArgumentException("Account not found: " + fromLogin);
+            }
+            throw new IllegalArgumentException("Недостаточно средств на счету");
+        }
+
+        int credited = repository.changeSumIfEnough(toLogin, value);
+        if (credited == 0) {
+            throw new IllegalArgumentException("Account not found: " + toLogin);
+        }
     }
 }

@@ -36,6 +36,10 @@ spring:
               uri: lb://transfer
               predicates:
                 - Path=/api/transfer/**
+            - id: notifications
+              uri: lb://notifications
+              predicates:
+                - Path=/api/notifications/**
   security:
     oauth2:
       resourceserver:

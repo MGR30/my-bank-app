@@ -18,12 +18,16 @@
                    ┌────────────────────────┼────────────────────────┐
                    ▼                        ▼                        ▼
             ┌─────────────┐          ┌─────────────┐          ┌─────────────┐
-            │  accounts   │◀─────────│    cash     │          │  transfer   │
+            │  accounts   │          │    cash     │          │  transfer   │
             │   :8083     │          │   :8084     │          │   :8085     │
             └──────┬──────┘          └──────┬──────┘          └──────┬──────┘
                    │                        │                        │
-                   │ Client Credentials Flow (JWT сервиса)           │
-                   ▼                        ▼                        ▼
+                   └──────────────┬─────────┴────────────────────────┘
+                                  ▼
+                     межсервисные вызовы через gateway
+                     с Client Credentials Flow (JWT сервиса)
+                                  │
+                                  ▼
             ┌──────────────────────────────────────────────────────────────┐
             │                    notifications :8086                        │
             └──────────────────────────────────────────────────────────────┘
@@ -43,7 +47,7 @@
 | front         | 8081 | Thymeleaf UI + OAuth2 Login (Authorization Code Flow)              |
 | accounts      | 8083 | Аккаунты и баланс (Spring Data JPA + PostgreSQL, схема `accounts`) |
 | cash          | 8084 | Пополнение и снятие денег                                          |
-| transfer      | 8085 | Переводы между счетами с компенсацией списания при сбое            |
+| transfer      | 8085 | Переводы между счетами (атомарно и идемпотентно через accounts)     |
 | notifications | 8086 | Приём и логирование уведомлений                                    |
 | postgres      | 5432 | PostgreSQL 16, БД `bankdb`                                         |
 | consul        | 8500 | Service Discovery + Externalized Config                            |
@@ -57,7 +61,7 @@
 - **Database per Service** — одна БД PostgreSQL с разграничением схем; данные аккаунтов хранятся в схеме `accounts`.
 - **OAuth2 Authorization Code Flow** — фронт получает JWT пользователя с логином `preferred_username` и привилегиями (`accounts`, `cash`, `transfer`).
 - **OAuth2 Client Credentials Flow** — микросервисы получают сервисные JWT с правами только на нужные им сервисы.
-- **RPI** — синхронные REST-запросы между сервисами через `RestClient` напрямую (не через gateway).
+- **RPI** — синхронные REST-запросы между сервисами через `RestClient`, маршрутизируемые через `gateway` с сервисным JWT; целевые сервисы проверяют scope токена.
 - **Circuit Breaker** — Resilience4j на `NotificationClient` и `AccountClient`.
 - **Contract Testing** — Spring Cloud Contract для `accounts`, `cash`, `transfer`, `notifications`.
 
@@ -132,7 +136,7 @@ pwsh ./scripts/consul-init.ps1
 - Keycloak: `http://localhost:9090`
 - Consul UI: `http://localhost:8500/ui/dc1/services`
 
-Данные PostgreSQL сохраняются в Docker volume `postgres-data`. Realm Keycloak импортируется из `keycloak/realm-export.json` при запуске контейнера Keycloak; если менялся файл realm, пересоздайте контейнер:
+Данные PostgreSQL сохраняются в Docker volume `postgres-data`. Скрипт `init-db/01-schemas.sql` выполняется только при создании нового volume; после добавления таблицы `accounts.transfers` пересоздайте volume (`docker compose down -v`). Realm Keycloak импортируется из `keycloak/realm-export.json` при запуске контейнера Keycloak; если менялся файл realm, пересоздайте контейнер:
 
 ```bash
 docker compose rm -sf keycloak
@@ -178,8 +182,7 @@ docker compose down -v
 | `KEYCLOAK_TOKEN_URI`          | Token endpoint Keycloak                     |
 | `KEYCLOAK_AUTHORIZATION_URI`  | Authorization endpoint для браузера (front) |
 | `GATEWAY_URL`                 | URL gateway для front (по умолчанию `http://localhost:8080`) |
-| `SERVICES_ACCOUNTS_URL`       | URL сервиса accounts для cash/transfer      |
-| `SERVICES_NOTIFICATIONS_URL`  | URL сервиса notifications                   |
+| `SERVICES_GATEWAY_URL`        | URL gateway для межсервисных вызовов accounts/cash/transfer (по умолчанию `http://localhost:8080`) |
 
 ## Примечания по безопасности и функциональности
 
@@ -187,3 +190,6 @@ docker compose down -v
 - `GET /api/accounts/{login}/sum` для пользовательского токена доступен только по своему логину; изменение суммы (`POST /api/accounts/{login}/sum`) разрешено только внутренним сервисным токенам.
 - Валидация данных аккаунта (обязательное имя и возраст 18+) выполняется как на фронте, так и в `accounts`; валидация суммы cash/transfer — в соответствующих сервисах.
 - Выход из приложения доступен по `/logout` (OIDC logout через Keycloak).
+- Формы фронта защищены CSRF-токеном; POST без токена отклоняется до вызова gateway.
+- Изменение баланса и перевод выполняются атомарными операциями в БД. Перевод принимает `requestId` и идемпотентно повторяется при потере ответа; повтор с тем же `requestId` не двигает деньги второй раз.
+- Интеграционный тест `AccountServicePostgresIntegrationTest` проверяет конкурентные списания и идемпотентность перевода на PostgreSQL через Testcontainers (требуется запущенный Docker; без Docker тест пропускается).

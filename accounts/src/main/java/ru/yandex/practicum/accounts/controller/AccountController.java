@@ -8,6 +8,7 @@ import org.springframework.util.StringUtils;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.server.ResponseStatusException;
 import ru.yandex.practicum.accounts.controller.dto.AccountDto;
+import ru.yandex.practicum.accounts.controller.dto.AccountTransferRequest;
 import ru.yandex.practicum.accounts.controller.dto.AccountUpdateRequest;
 import ru.yandex.practicum.accounts.model.Account;
 import ru.yandex.practicum.accounts.service.AccountService;
@@ -63,15 +64,28 @@ public class AccountController {
 
     @PostMapping("/{login}/sum")
     public void changeSum(@PathVariable String login, @RequestParam int delta) {
-        Jwt jwt = currentJwt();
-        if (StringUtils.hasText(jwt.getClaimAsString("preferred_username"))) {
-            throw new ResponseStatusException(HttpStatus.FORBIDDEN,
-                    "Изменение суммы доступно только внутренним сервисам");
-        }
+        requireServiceToken("Изменение суммы доступно только внутренним сервисам");
         try {
             service.changeSum(login, delta);
         } catch (IllegalArgumentException e) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, e.getMessage());
+        }
+    }
+
+    @PostMapping("/transfer")
+    public void transfer(@RequestBody AccountTransferRequest request) {
+        requireServiceToken("Перевод доступен только внутренним сервисам");
+        try {
+            service.transfer(request.requestId(), request.fromLogin(), request.toLogin(), request.value());
+        } catch (IllegalArgumentException e) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, e.getMessage());
+        }
+    }
+
+    private void requireServiceToken(String message) {
+        Jwt jwt = currentJwt();
+        if (StringUtils.hasText(jwt.getClaimAsString("preferred_username"))) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, message);
         }
     }
 

@@ -6,12 +6,14 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.oauth2.jwt.Jwt;
+import org.springframework.util.StringUtils;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.client.HttpClientErrorException;
 import ru.yandex.practicum.transfer.controller.dto.TransferRequest;
 import ru.yandex.practicum.transfer.service.TransferService;
 
 import java.util.Map;
+import java.util.UUID;
 
 @RestController
 @RequestMapping("/api/transfer")
@@ -28,8 +30,11 @@ public class TransferController {
     @PostMapping
     public ResponseEntity<?> transfer(@RequestBody TransferRequest request) {
         String from = currentLogin();
+        String requestId = StringUtils.hasText(request.requestId())
+                ? request.requestId()
+                : UUID.randomUUID().toString();
         try {
-            service.transfer(from, request.login(), request.value());
+            service.transfer(from, request.login(), request.value(), requestId);
             return ResponseEntity.ok(Map.of("status", "ok"));
         } catch (TransferService.InsufficientFundsException e) {
             return ResponseEntity.status(HttpStatus.BAD_REQUEST)
@@ -60,7 +65,6 @@ public class TransferController {
                 }
             }
         } catch (Exception ignored) {
-            // тело не JSON — вернём как есть
         }
         return body;
     }

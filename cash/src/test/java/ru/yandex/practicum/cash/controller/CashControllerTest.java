@@ -38,11 +38,9 @@ class CashControllerTest {
     @Autowired
     private MockMvc mockMvc;
 
-    // ОБЯЗАТЕЛЬНО: без этого @WebMvcTest не поднимет CashController
     @MockitoBean
     private CashService cashService;
 
-    // На всякий случай: OAuth2ClientConfig в контексте тоже может требовать эти бины
     @MockitoBean
     private AccountClient accountClient;
 

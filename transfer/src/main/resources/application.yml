@@ -39,10 +39,8 @@ spring:
             token-uri: ${KEYCLOAK_TOKEN_URI:http://localhost:9090/realms/bank-realm/protocol/openid-connect/token}
 
 services:
-  accounts:
-    url: ${SERVICES_ACCOUNTS_URL:http://localhost:8083}
-  notifications:
-    url: ${SERVICES_NOTIFICATIONS_URL:http://localhost:8086}
+  gateway:
+    url: ${SERVICES_GATEWAY_URL:http://localhost:8080}
 
 resilience4j:
   circuitbreaker:

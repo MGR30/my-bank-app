@@ -17,7 +17,6 @@ import ru.yandex.practicum.transfer.controller.TransferController;
 import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.doNothing;
-import static org.mockito.Mockito.when;
 
 @SpringBootTest
 @TestPropertySource(properties = {
@@ -45,8 +44,7 @@ public abstract class ContractBaseTest {
         SecurityContextHolder.getContext()
                 .setAuthentication(new JwtAuthenticationToken(jwt));
 
-        when(accountClient.getSum("ivanov")).thenReturn(1000);
-        doNothing().when(accountClient).changeSum(anyString(), anyInt());
+        doNothing().when(accountClient).transfer(anyString(), anyString(), anyString(), anyInt());
         doNothing().when(notificationClient).send(anyString());
 
         RestAssuredMockMvc.standaloneSetup(transferController);

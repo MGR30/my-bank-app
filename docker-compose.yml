@@ -79,13 +79,14 @@ services:
       SPRING_CLOUD_CONSUL_HOST: consul
       SPRING_CLOUD_CONSUL_PORT: 8500
       SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/bankdb
-      SERVICES_NOTIFICATIONS_URL: http://notifications:8086
+      SERVICES_GATEWAY_URL: http://gateway:8080
       KEYCLOAK_JWK_SET_URI: http://keycloak:8080/realms/bank-realm/protocol/openid-connect/certs
       KEYCLOAK_TOKEN_URI: http://keycloak:8080/realms/bank-realm/protocol/openid-connect/token
     depends_on:
       - postgres
       - consul
       - keycloak
+      - gateway
       - notifications
 
   cash:
@@ -97,13 +98,13 @@ services:
     environment:
       SPRING_CLOUD_CONSUL_HOST: consul
       SPRING_CLOUD_CONSUL_PORT: 8500
-      SERVICES_ACCOUNTS_URL: http://accounts:8083
-      SERVICES_NOTIFICATIONS_URL: http://notifications:8086
+      SERVICES_GATEWAY_URL: http://gateway:8080
       KEYCLOAK_JWK_SET_URI: http://keycloak:8080/realms/bank-realm/protocol/openid-connect/certs
       KEYCLOAK_TOKEN_URI: http://keycloak:8080/realms/bank-realm/protocol/openid-connect/token
     depends_on:
       - consul
       - keycloak
+      - gateway
       - accounts
       - notifications
 
@@ -116,13 +117,13 @@ services:
     environment:
       SPRING_CLOUD_CONSUL_HOST: consul
       SPRING_CLOUD_CONSUL_PORT: 8500
-      SERVICES_ACCOUNTS_URL: http://accounts:8083
-      SERVICES_NOTIFICATIONS_URL: http://notifications:8086
+      SERVICES_GATEWAY_URL: http://gateway:8080
       KEYCLOAK_JWK_SET_URI: http://keycloak:8080/realms/bank-realm/protocol/openid-connect/certs
       KEYCLOAK_TOKEN_URI: http://keycloak:8080/realms/bank-realm/protocol/openid-connect/token
     depends_on:
       - consul
       - keycloak
+      - gateway
       - accounts
       - notifications
 

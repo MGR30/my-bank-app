@@ -111,10 +111,42 @@ class MainControllerTest {
                         .body("{\"error\":\"Недостаточно средств на счету\"}"));
         RedirectAttributesModelMap ra = new RedirectAttributesModelMap();
 
-        controller.transfer("petrov", 9999, authorizedClient(), ra);
+        controller.transfer("petrov", 9999, null, authorizedClient(), ra);
 
         assertThat(ra.getFlashAttributes().get("errors"))
                 .isEqualTo(List.of("Перевод не выполнен: Недостаточно средств на счету"));
+        assertThat(ra.getFlashAttributes().get("transferRequestId")).isNotNull();
+        server.verify();
+    }
+
+    @Test
+    void transferFailureKeepsSameRequestIdForSafeRetry() {
+        server.expect(requestTo("http://gateway/api/transfer"))
+                .andExpect(method(HttpMethod.POST))
+                .andRespond(withStatus(HttpStatus.SERVICE_UNAVAILABLE)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .body("{\"error\":\"Результат перевода не подтверждён\"}"));
+        RedirectAttributesModelMap ra = new RedirectAttributesModelMap();
+
+        controller.transfer("petrov", 100, "req-fixed", authorizedClient(), ra);
+
+        assertThat(ra.getFlashAttributes().get("transferRequestId")).isEqualTo("req-fixed");
+        server.verify();
+    }
+
+    @Test
+    void indexKeepsFlashTransferRequestIdAfterFailure() {
+        server.expect(requestTo("http://gateway/api/accounts/me"))
+                .andRespond(withSuccess("{}", MediaType.APPLICATION_JSON));
+        server.expect(requestTo("http://gateway/api/accounts/others"))
+                .andRespond(withSuccess("[]", MediaType.APPLICATION_JSON));
+        org.springframework.ui.ExtendedModelMap model = new org.springframework.ui.ExtendedModelMap();
+        model.addAttribute("transferRequestId", "req-fixed");
+
+        String view = controller.index(authorizedClient(), model);
+
+        assertThat(view).isEqualTo("main");
+        assertThat(model.getAttribute("transferRequestId")).isEqualTo("req-fixed");
         server.verify();
     }
 

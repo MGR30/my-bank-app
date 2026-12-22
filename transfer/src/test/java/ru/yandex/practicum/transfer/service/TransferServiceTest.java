@@ -5,6 +5,8 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.http.HttpStatus;
+import org.springframework.web.client.HttpClientErrorException;
 import ru.yandex.practicum.transfer.client.AccountClient;
 import ru.yandex.practicum.transfer.client.NotificationClient;
 
@@ -16,7 +18,6 @@ import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
-import static org.mockito.Mockito.when;
 
 @ExtendWith(MockitoExtension.class)
 class TransferServiceTest {
@@ -35,65 +36,69 @@ class TransferServiceTest {
     }
 
     @Test
-    void successfulTransfer() {
-        when(accountClient.getSum("ivanov")).thenReturn(1000);
+    void successfulTransferDelegatesToAccountsAsSingleOperation() {
+        transferService.transfer("ivanov", "petrov", 300, "req-1");
 
-        transferService.transfer("ivanov", "petrov", 300);
-
-        verify(accountClient).changeSum("ivanov", -300);
-        verify(accountClient).changeSum("petrov", 300);
-        verify(notificationClient).send(anyString());
+        verify(accountClient).transfer("req-1", "ivanov", "petrov", 300);
+        verify(notificationClient).send("Перевод 300 руб. от ivanov к petrov");
     }
 
     @Test
-    void insufficientFundsRejectsTransfer() {
-        when(accountClient.getSum("ivanov")).thenReturn(100);
+    void insufficientFundsFromAccountsPropagatesAndDoesNotNotify() {
+        HttpClientErrorException error = HttpClientErrorException.create(
+                HttpStatus.BAD_REQUEST, "Bad Request", null, null, null);
+        doThrow(error).when(accountClient).transfer("req-1", "ivanov", "petrov", 500);
 
-        assertThatThrownBy(() -> transferService.transfer("ivanov", "petrov", 500))
-                .isInstanceOf(TransferService.InsufficientFundsException.class);
+        assertThatThrownBy(() -> transferService.transfer("ivanov", "petrov", 500, "req-1"))
+                .isSameAs(error);
 
-        verify(accountClient, never()).changeSum(anyString(), anyInt());
+        verify(notificationClient, never()).send(anyString());
     }
 
     @Test
     void rejectsZeroOrNegativeAmount() {
-        assertThatThrownBy(() -> transferService.transfer("ivanov", "petrov", 0))
+        assertThatThrownBy(() -> transferService.transfer("ivanov", "petrov", 0, "req-1"))
                 .isInstanceOf(IllegalArgumentException.class);
-        assertThatThrownBy(() -> transferService.transfer("ivanov", "petrov", -10))
+        assertThatThrownBy(() -> transferService.transfer("ivanov", "petrov", -10, "req-1"))
                 .isInstanceOf(IllegalArgumentException.class);
+        verify(accountClient, never()).transfer(anyString(), anyString(), anyString(), anyInt());
     }
 
     @Test
     void rejectsSelfTransfer() {
-        assertThatThrownBy(() -> transferService.transfer("ivanov", "ivanov", 100))
+        assertThatThrownBy(() -> transferService.transfer("ivanov", "ivanov", 100, "req-1"))
                 .isInstanceOf(IllegalArgumentException.class);
+        verify(accountClient, never()).transfer(anyString(), anyString(), anyString(), anyInt());
     }
 
     @Test
-    void compensatesOnSecondChangeSumFailure() {
-        when(accountClient.getSum("ivanov")).thenReturn(1000);
+    void rejectsBlankRequestId() {
+        assertThatThrownBy(() -> transferService.transfer("ivanov", "petrov", 100, " "))
+                .isInstanceOf(IllegalArgumentException.class);
+        verify(accountClient, never()).transfer(anyString(), anyString(), anyString(), anyInt());
+    }
 
-        // lenient(): вызовы changeSum("ivanov", -300) и changeSum("ivanov", 300)
-        // намеренно не совпадают со стабом — это ожидаемо в этом сценарии
-        lenient().doThrow(new RuntimeException("second failed"))
-                .when(accountClient).changeSum("petrov", 300);
+    @Test
+    void unavailableAccountsDoesNotClaimThatMoneyWasReturned() {
+        doThrow(new IllegalStateException("Результат перевода не подтверждён"))
+                .when(accountClient).transfer("req-1", "ivanov", "petrov", 300);
 
-        assertThatThrownBy(() -> transferService.transfer("ivanov", "petrov", 300))
+        assertThatThrownBy(() -> transferService.transfer("ivanov", "petrov", 300, "req-1"))
                 .isInstanceOf(IllegalStateException.class)
-                .hasMessageContaining("средства возвращены");
+                .hasMessageContaining("не подтверждён")
+                .hasMessageNotContaining("возвращены");
 
-        verify(accountClient).changeSum("ivanov", -300);
-        verify(accountClient).changeSum("petrov", 300);
-        verify(accountClient).changeSum("ivanov", 300);
+        verify(notificationClient, never()).send(anyString());
     }
 
     @Test
     void notificationFailureDoesNotBreakTransfer() {
-        when(accountClient.getSum("ivanov")).thenReturn(1000);
         lenient().doThrow(new RuntimeException("notification down"))
                 .when(notificationClient).send(anyString());
 
-        assertThatCode(() -> transferService.transfer("ivanov", "petrov", 100))
+        assertThatCode(() -> transferService.transfer("ivanov", "petrov", 100, "req-1"))
                 .doesNotThrowAnyException();
+
+        verify(accountClient).transfer("req-1", "ivanov", "petrov", 100);
     }
 }

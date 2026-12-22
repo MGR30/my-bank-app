@@ -22,6 +22,7 @@ import ru.yandex.practicum.mybankfront.controller.dto.TransferRequest;
 import java.time.LocalDate;
 import java.time.Period;
 import java.util.List;
+import java.util.UUID;
 
 @Controller
 public class MainController {
@@ -59,6 +60,9 @@ public class MainController {
             model.addAttribute("accounts", others != null ? others : List.of());
         } catch (Exception e) {
             model.addAttribute("errors", List.of("Ошибка загрузки данных: " + extractErrorMessage(e)));
+        }
+        if (!model.containsAttribute("transferRequestId")) {
+            model.addAttribute("transferRequestId", UUID.randomUUID().toString());
         }
         return "main";
     }
@@ -119,18 +123,23 @@ public class MainController {
     @PostMapping("/transfer")
     public String transfer(@RequestParam String login,
                            @RequestParam int value,
+                           @RequestParam(required = false) String requestId,
                            @RegisteredOAuth2AuthorizedClient("keycloak") OAuth2AuthorizedClient client,
                            RedirectAttributes ra) {
         String bearer = "Bearer " + client.getAccessToken().getTokenValue();
+        String idempotencyKey = (requestId == null || requestId.isBlank())
+                ? UUID.randomUUID().toString()
+                : requestId;
         try {
             gateway.post()
                     .uri("/api/transfer")
                     .header(HttpHeaders.AUTHORIZATION, bearer)
-                    .body(new TransferRequest(login, value))
+                    .body(new TransferRequest(login, value, idempotencyKey))
                     .retrieve()
                     .toBodilessEntity();
             ra.addFlashAttribute("info", "Перевод " + value + " руб. пользователю " + login);
         } catch (Exception e) {
+            ra.addFlashAttribute("transferRequestId", idempotencyKey);
             ra.addFlashAttribute("errors", List.of("Перевод не выполнен: " + extractErrorMessage(e)));
         }
         return "redirect:/";
@@ -160,7 +169,6 @@ public class MainController {
                 JsonNode value = node.get(field);
                 if (value != null && value.isTextual() && !value.asText().isBlank()) {
                     String text = value.asText();
-                    // на случай, если сообщение само является JSON-строкой
                     if (text.startsWith("{") && text.endsWith("}")) {
                         String nested = extractMessageFromJson(text);
                         return nested != null ? nested : text;
@@ -169,7 +177,6 @@ public class MainController {
                 }
             }
         } catch (Exception ignored) {
-            // не JSON — вернём null, чтобы использовать статус
         }
         return null;
     }

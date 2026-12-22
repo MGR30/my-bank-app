@@ -11,6 +11,8 @@ import org.springframework.test.web.servlet.MockMvc;
 import ru.yandex.practicum.transfer.config.SecurityConfig;
 import ru.yandex.practicum.transfer.service.TransferService;
 
+import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.verify;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt;
@@ -45,13 +47,28 @@ class TransferControllerTest {
                         .content("{\"login\":\"petrov\",\"value\":100}"))
                 .andExpect(status().isOk());
 
-        verify(transferService).transfer("ivanov", "petrov", 100);
+        verify(transferService).transfer(eq("ivanov"), eq("petrov"), eq(100), anyString());
+    }
+
+    @Test
+    void postTransferForwardsClientRequestId() throws Exception {
+        mockMvc.perform(post("/api/transfer")
+                        .with(jwt()
+                                .jwt(j -> j
+                                        .claim("preferred_username", "ivanov")
+                                        .claim("scope", "transfer"))
+                                .authorities(new org.springframework.security.core.authority.SimpleGrantedAuthority("SCOPE_transfer")))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"login\":\"petrov\",\"value\":100,\"requestId\":\"req-client-1\"}"))
+                .andExpect(status().isOk());
+
+        verify(transferService).transfer("ivanov", "petrov", 100, "req-client-1");
     }
 
     @Test
     void insufficientFundsReturns400() throws Exception {
         doThrow(new TransferService.InsufficientFundsException("Недостаточно средств"))
-                .when(transferService).transfer("ivanov", "petrov", 100);
+                .when(transferService).transfer(eq("ivanov"), eq("petrov"), eq(100), anyString());
 
         mockMvc.perform(post("/api/transfer")
                         .with(jwt()
