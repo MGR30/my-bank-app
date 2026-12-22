@@ -1,0 +1,81 @@
+server:
+  port: 8085
+  error:
+    include-message: always
+
+spring:
+  application:
+    name: transfer
+  config:
+    import: "optional:consul:"
+  cloud:
+    consul:
+      host: ${SPRING_CLOUD_CONSUL_HOST:localhost}
+      port: ${SPRING_CLOUD_CONSUL_PORT:8500}
+      discovery:
+        service-name: transfer
+        health-check-path: /actuator/health
+        health-check-interval: 10s
+      config:
+        enabled: true
+        default-context: application
+        profile-separator: ','
+        format: KEY_VALUE
+        fail-fast: false
+  security:
+    oauth2:
+      resourceserver:
+        jwt:
+          jwk-set-uri: ${KEYCLOAK_JWK_SET_URI:http://localhost:9090/realms/bank-realm/protocol/openid-connect/certs}
+      client:
+        registration:
+          keycloak:
+            client-id: transfer-client
+            client-secret: transfer-secret
+            authorization-grant-type: client_credentials
+            scope: openid,accounts,notifications
+        provider:
+          keycloak:
+            token-uri: ${KEYCLOAK_TOKEN_URI:http://localhost:9090/realms/bank-realm/protocol/openid-connect/token}
+
+services:
+  gateway:
+    url: ${SERVICES_GATEWAY_URL:http://localhost:8080}
+
+resilience4j:
+  circuitbreaker:
+    instances:
+      accountsClient:
+        sliding-window-size: 20
+        minimum-number-of-calls: 10
+        failure-rate-threshold: 60
+        wait-duration-in-open-state: 30s
+        permitted-number-of-calls-in-half-open-state: 5
+        ignore-exceptions:
+          - org.springframework.web.client.HttpClientErrorException
+      notificationClient:
+        sliding-window-size: 10
+        minimum-number-of-calls: 5
+        failure-rate-threshold: 50
+        wait-duration-in-open-state: 10s
+        permitted-number-of-calls-in-half-open-state: 5
+        ignore-exceptions:
+          - org.springframework.web.client.HttpClientErrorException
+  timelimiter:
+    instances:
+      accountsClient:
+        timeout-duration: 2s
+      notificationClient:
+        timeout-duration: 2s
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,circuitbreakers
+  endpoint:
+    health:
+      show-details: always
+  health:
+    circuitbreakers:
+      enabled: true
